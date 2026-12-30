@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AchaTudo</title>
+<link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDI0IiBoZWlnaHQ9IjEwMjQiIHZpZXdCb3g9IjAgMCAxMDggMTA4Ij4KPHJlY3Qgd2lkdGg9IjEwOCIgaGVpZ2h0PSIxMDgiIHJ4PSIyNCIgZmlsbD0iIzBiNmU2MyIvPgo8cGF0aCBmaWxsPSIjZjZmNWYxIiBkPSJNMzMgMjRoMjhsMTQgMTR2NDJhNCA0IDAgMCAxLTQgNEgzM2E0IDQgMCAwIDEtNC00VjI4YTQgNCAwIDAgMSA0LTR6Ii8+CjxwYXRoIGZpbGw9IiNjZmNjYzAiIGQ9Ik02MSAyNGwxNCAxNEg2NWE0IDQgMCAwIDEtNC00eiIvPgo8cGF0aCBzdHJva2U9IiM5YWE1YTEiIHN0cm9rZS13aWR0aD0iNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBkPSJNMzcgMzhoMTZNMzcgNzBoMTRNMzcgNzhoMTAiLz4KPGNpcmNsZSBjeD0iNTYiIGN5PSI1NSIgcj0iMTYiIGZpbGw9IiNmZmUyN2EiIHN0cm9rZT0iIzFjMjMyMSIgc3Ryb2tlLXdpZHRoPSI1Ii8+CjxwYXRoIHN0cm9rZT0iIzFjMjMyMSIgc3Ryb2tlLXdpZHRoPSI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiIGQ9Ik00OCA1MmgxNk00OCA1OWgxMSIvPgo8cGF0aCBzdHJva2U9IiNmZjlkM2MiIHN0cm9rZS13aWR0aD0iOCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBkPSJNNjggNjdsMTMgMTMiLz4KPC9zdmc+Cg==">
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--tx:#1c2321;--mut:#65706c;--ln:#dcdad2;--ac:#0b6e63;--hl:#ffe27a;--cur:#ff9d3c}
+@media(prefers-color-scheme:dark){:root{--bg:#121615;--card:#1b2120;--tx:#e8ecea;--mut:#96a29e;--ln:#2e3735;--ac:#4cc3b3;--hl:#6b5a12;--cur:#b35c0a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,sans-serif;height:100dvh;display:flex;flex-direction:column}
+header{padding:10px 16px;border-bottom:1px solid var(--ln);display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+h1{font-size:18px;margin:0 8px 0 0;color:var(--ac)}
+button,label.b,select,input[type=search]{font:inherit;color:inherit;background:var(--card);border:1px solid var(--ln);border-radius:8px;padding:6px 12px}
+button,label.b{cursor:pointer}label.b input{display:none}
+#q{flex:1;min-width:200px}#status{width:100%;color:var(--mut);font-size:13px}
+main{flex:1;display:flex;min-height:0}
+#list{width:38%;overflow:auto;border-right:1px solid var(--ln);padding:8px}
+.r{display:block;width:100%;text-align:left;margin-bottom:8px;overflow-wrap:anywhere}.r.on{border-color:var(--ac);box-shadow:inset 3px 0 var(--ac)}
+.r small{display:block;color:var(--mut)}
+#view{flex:1;display:flex;flex-direction:column;min-width:0}
+#bar{display:flex;gap:8px;align-items:center;padding:8px 16px;border-bottom:1px solid var(--ln)}
+#title{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#text{flex:1;overflow:auto;padding:16px;white-space:pre-wrap;overflow-wrap:anywhere}
+mark{background:var(--hl);color:inherit;border-radius:3px}mark.cur{background:var(--cur)}
+#back{display:none}
+@media(max-width:700px){#list{width:100%;border:0}#view{display:none}main.open #list{display:none}main.open #view{display:flex}#back{display:block}}
+</style></head><body>
+<header>
+<h1>AchaTudo <small>0.3</small></h1>
+<label class="b">📁 Importar pasta<input type="file" id="dir" webkitdirectory multiple></label>
+<button id="watch">👁 Monitorar pasta</button>
+<button id="change" hidden>Trocar pasta monitorada</button>
+<label class="b">📄 Arquivos<input type="file" id="files" multiple></label>
+<button id="clear">Limpar índice</button>
+<input type="search" id="q" placeholder='Buscar: E, OU, NÃO, -, ( ), "frase"'>
+<label><input type="checkbox" id="fz" checked> Fuzzy</label>
+<select id="sort"><option value="rel">Relevância</option><option value="new">Mais recentes</option><option value="old">Mais antigos</option><option value="name">Nome</option><option value="big">Maiores</option></select>
+<select id="size"><option value="">Qualquer tamanho</option><option value="0-102400">Até 100 KB</option><option value="102401-1048576">100 KB a 1 MB</option><option value="1048577-1e15">Acima de 1 MB</option></select>
+<select id="type"><option value="">Todos os tipos</option></select>
+<div id="status">Escolha uma pasta ou arquivos para indexar. Nada é enviado para a internet.</div>
+</header>
+<main id="main"><div id="list"></div>
+<section id="view"><div id="bar"><button id="back">←</button><span id="title"></span><span id="count"></span><button id="prev" aria-label="Ocorrência anterior">▲</button><button id="next" aria-label="Próxima ocorrência">▼</button></div><div id="text"></div></section></main>
+<script type="module">
+/* Inclui PDF.js (Mozilla), licença Apache 2.0 */
+const $=id=>document.getElementById(id);
+const docs=new Map();
+const EXT=/\.(txt|md|csv|tsv|json|xml|html?|log|ini|srt|rtf|pdf|docx|xlsx|pptx|odt|ods|odp|vcf|epub|mobi|azw|azw3|prc|pdb|chm|djvu|djv|doc|xls)$/i;
+let db=null,pdfjs=null,marks=[],cur=0,selected=null;
+
+const norm=s=>s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
+const WORD=/[\p{L}\p{N}][\p{L}\p{M}\p{N}]*/gu;
+function addDoc(d){
+  d.words=new Map();
+  for(const m of d.text.matchAll(WORD)){const k=norm(m[0]);let a=d.words.get(k);if(!a)d.words.set(k,a=[]);a.push([m.index,m.index+m[0].length]);}
+  d.nname=norm(d.path);docs.set(d.id,d);
+}
+function openDB(){return new Promise(res=>{try{const r=indexedDB.open('achatudo',2);r.onupgradeneeded=()=>{const s=r.result.objectStoreNames;if(!s.contains('d'))r.result.createObjectStore('d',{keyPath:'id'});if(!s.contains('h'))r.result.createObjectStore('h')};r.onsuccess=()=>res(r.result);r.onerror=()=>res(null);}catch{res(null)}})}
+function save(d){try{db?.transaction('d','readwrite').objectStore('d').put({v:d.v,id:d.id,path:d.path,ext:d.ext,size:d.size,date:d.date,text:d.text})}catch{}}
+
+async function loadPdf(){
+  if(pdfjs)return pdfjs;
+  const url=b=>URL.createObjectURL(new Blob([Uint8Array.from(atob(b),c=>c.charCodeAt(0))],{type:'text/javascript'}));
+  await import(url(PDF_WORKER));
+  pdfjs=await import(url(PDF_LIB));
+  return pdfjs;
+}
+async function pdfText(buf){
+  const lib=await loadPdf(),task=lib.getDocument({data:new Uint8Array(buf)});
+  try{
+    const pdf=await task.promise;let out='';
+    for(let i=1;i<=pdf.numPages;i++){
+      const c=await (await pdf.getPage(i)).getTextContent();
+      const t=c.items.map(x=>(x.str||'')+(x.hasEOL?'\n':'')).join('');
+      if(t.trim())out+=`\n— Página ${i} —\n${t}\n`;
+    }
+    return out;
+  }finally{await task.destroy();}
+}
+async function unzip(buf){
+  const v=new DataView(buf),u=new Uint8Array(buf),files=new Map();
+  let e=buf.byteLength-22;while(e>=0&&v.getUint32(e,true)!==0x06054b50)e--;
+  if(e<0)throw new Error('zip inválido');
+  let p=v.getUint32(e+16,true);
+  for(let i=0,n=v.getUint16(e+10,true);i<n;i++){
+    const method=v.getUint16(p+10,true),csize=v.getUint32(p+20,true),nl=v.getUint16(p+28,true),off=v.getUint32(p+42,true);
+    const name=new TextDecoder().decode(u.subarray(p+46,p+46+nl));
+    const start=off+30+v.getUint16(off+26,true)+v.getUint16(off+28,true);
+    files.set(name,async()=>{
+      const raw=u.subarray(start,start+csize);
+      if(method===0)return new TextDecoder().decode(raw);
+      return new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+    });
+    p+=46+nl+v.getUint16(p+30,true)+v.getUint16(p+32,true);
+  }
+  return files;
+}
+const xml=s=>new DOMParser().parseFromString(s,'application/xml');
+const tags=(n,t)=>[...n.getElementsByTagNameNS('*',t)];
+const num=s=>+(s.match(/\d+/)||[0])[0];
+async function officeText(buf,ext){
+  const z=await unzip(buf),get=async n=>z.has(n)?xml(await z.get(n)()):null;
+  const names=re=>[...z.keys()].filter(n=>re.test(n)).sort((a,b)=>num(a)-num(b));
+  const para=d=>tags(d,'p').map(p=>[...p.getElementsByTagName('*')].map(e=>e.localName==='t'?e.textContent:e.localName==='tab'?'\t':e.localName==='br'?'\n':'').join('')).join('\n');
+  if(ext==='docx'){let o='';for(const n of names(/^word\/(document|footnotes|header\d*|footer\d*)\.xml$/))o+=para(await get(n))+'\n';return o;}
+  if(ext==='pptx'){let o='';for(const n of names(/^ppt\/slides\/slide\d+\.xml$/))o+=`\n— Slide ${num(n)} —\n${para(await get(n))}\n`;return o;}
+  if(ext==='xlsx'){
+    const ss=await get('xl/sharedStrings.xml'),shared=ss?tags(ss,'si').map(s=>tags(s,'t').map(t=>t.textContent).join('')):[];
+    let o='';
+    for(const n of names(/^xl\/worksheets\/sheet\d+\.xml$/)){
+      o+=`\n— Planilha ${num(n)} —\n`;
+      for(const row of tags(await get(n),'row'))o+=tags(row,'c').map(c=>{const val=tags(c,'v')[0]?.textContent;return c.getAttribute('t')==='s'?shared[+val]:val??tags(c,'t').map(t=>t.textContent).join('')}).filter(Boolean).join(' | ')+'\n';
+    }
+    return o;
+  }
+  const d=await get('content.xml');return [...d.getElementsByTagName('*')].filter(e=>e.localName==='p'||e.localName==='h').map(e=>e.textContent).join('\n');
+}
+function vcfText(s){
+  s=s.replace(/=\r?\n/g,'').replace(/\r?\n[ \t]/g,'');
+  return s.split(/END:VCARD/i).map(card=>card.split(/\r?\n/).map(l=>{
+    const m=l.match(/^(?:[\w-]+\.)?(FN|TEL|EMAIL|ORG|NOTE|ADR)([^:]*):(.*)$/i);if(!m)return'';
+    let v=m[3];
+    if(/QUOTED-PRINTABLE/i.test(m[2]))v=new TextDecoder().decode(Uint8Array.from(v.match(/=[0-9A-F]{2}|./gi)||[],x=>x.length===3?parseInt(x.slice(1),16):x.charCodeAt(0)));
+    return `${m[1].toUpperCase()}: ${v.replace(/;+/g,' ').trim()}`;
+  }).filter(Boolean).join('\n')).filter(Boolean).join('\n\n');
+}
+async function plain(file){
+  const b=await file.arrayBuffer();
+  try{return new TextDecoder('utf-8',{fatal:true}).decode(b)}catch{return new TextDecoder('windows-1252').decode(b)}
+}
+function unpack(r,n){
+  const o=[];let i=0;
+  while(i<n){
+    const c=r[i++];
+    if(c>=1&&c<=8){for(let k=0;k<c&&i<n;k++)o.push(r[i++])}
+    else if(c<128)o.push(c);
+    else if(c>=192)o.push(32,c^128);
+    else if(i<n){const v=((c<<8)|r[i++])&0x3fff,back=v>>3;if(back>0&&back<=o.length)for(let k=0;k<(v&7)+3;k++)o.push(o[o.length-back])}
+  }
+  return Uint8Array.from(o);
+}
+function payload(r,flags){
+  let end=r.length;
+  for(let f=flags>>1;f;f>>=1)if(f&1){
+    let value=0,shift=0;
+    for(let i=end-1;i>=0;){const b=r[i--];value|=(b&127)<<shift;shift+=7;if(b&128||shift>=28)break}
+    end=Math.max(0,end-value);
+  }
+  if(flags&1&&end)end=Math.max(0,end-((r[end-1]&3)+1));
+  return end;
+}
+function palmText(buf){
+  const u=new Uint8Array(buf),v=new DataView(buf),kind=new TextDecoder('latin1').decode(u.subarray(60,68));
+  if(kind!=='BOOKMOBI'&&kind!=='TEXtREAd')throw new Error('tipo de PDB não suportado');
+  const count=v.getUint16(76),record=i=>u.subarray(v.getUint32(78+i*8),i+1<count?v.getUint32(86+i*8):u.length);
+  const h=record(0),hv=new DataView(h.buffer,h.byteOffset,h.length),comp=hv.getUint16(0),total=hv.getUint16(8);
+  let enc='windows-1252',flags=0;
+  if(kind==='BOOKMOBI'){
+    if(hv.getUint16(12))throw new Error('livro protegido por DRM');
+    if(hv.getUint32(28)===65001)enc='utf-8';
+    if(hv.getUint32(20)>=0xE4&&h.length>=0xF4)flags=hv.getUint16(0xF2);
+  }
+  if(comp!==1&&comp!==2)throw new Error('compressão não suportada');
+  const parts=[];
+  for(let i=1;i<=Math.min(total,count-1);i++){const r=record(i),n=payload(r,flags);parts.push(comp===2?unpack(r,n):r.slice(0,n))}
+  const all=new Uint8Array(parts.reduce((s,x)=>s+x.length,0));let at=0;
+  for(const x of parts){all.set(x,at);at+=x.length}
+  return new TextDecoder(enc).decode(all);
+}
+const clean=s=>s.replace(/<(script|style|noscript)\b[\s\S]*?<\/\1>/gi,' ').replace(/data:[^"')\s>]+/g,' ').replace(/[A-Za-z0-9+\/=]{80,}/g,' ');
+const strip=s=>new DOMParser().parseFromString(clean(s).replace(/<\/(p|div|h\d|li|tr)>|<br\s*\/?>/gi,'$&\n'),'text/html').body.textContent;
+async function extract(file,ext){
+  if(file.size>150*1024*1024||/^(chm|djvu?|doc|xls)$/.test(ext))return'';
+  if(/^(mobi|azw3?|prc|pdb)$/.test(ext))return strip(palmText(await file.arrayBuffer()));
+  if(ext==='epub'){
+    const z=await unzip(await file.arrayBuffer());let o='';
+    for(const [name,read] of z)if(/\.x?html?$/i.test(name))o+=strip(await read())+'\n';
+    return o;
+  }
+  if(ext==='pdf')return pdfText(await file.arrayBuffer());
+  if(/^(docx|xlsx|pptx|odt|ods|odp)$/.test(ext))return officeText(await file.arrayBuffer(),ext);
+  const s=await plain(file);
+  if(ext==='vcf')return vcfText(s);
+  if(/^html?$/.test(ext))return strip(s);
+  if(ext==='rtf')return s.replace(/\\'([0-9a-f]{2})/gi,(_,h)=>new TextDecoder('windows-1252').decode(Uint8Array.of(parseInt(h,16)))).replace(/\\par[d]?\b/g,'\n').replace(/\{\\\*[^{}]*\}|\\[a-z]+-?\d* ?|[{}]/gi,'');
+  return s;
+}
+let busy=false;
+async function index(list,quiet){
+  if(busy)return;busy=true;
+  const all=[...list],fail=[],empty=[];let ok=0,same=0,skip=0;
+  for(let i=0;i<all.length;i++){
+    const f=all[i],path=f.webkitRelativePath||f.name,ext=(f.name.match(EXT)?.[1]||'').toLowerCase();
+    if(!ext){skip++;continue}
+    const id=path,old=docs.get(id);
+    if(old&&old.size===f.size&&old.date===f.lastModified&&!(old.v!==3&&/^(html?|epub|mobi|azw3?)$/.test(ext))){same++;continue}
+    $('status').textContent=`Indexando ${i+1}/${all.length}: ${path}`;
+    try{
+      const d={v:3,id,path,ext,size:f.size,date:f.lastModified,text:(await extract(f,ext)).normalize('NFC')};
+      addDoc(d);save(d);ok++;if(!d.text.trim())empty.push(f.name);
+    }catch(e){console.warn(path,e);fail.push(f.name)}
+    await new Promise(r=>setTimeout(r));
+  }
+  busy=false;
+  if(quiet&&!ok&&!fail.length)return 0;
+  types();search();
+  $('status').textContent=`${docs.size} no índice. Novos: ${ok}. Sem mudança: ${same}. Formato não suportado: ${skip}.`+(empty.length?` Só pelo nome (sem texto lido): ${empty.join(', ')}.`:'')+(fail.length?` Falharam: ${fail.join(', ')}.`:'');
+  return ok;
+}
+function types(){
+  const v=$('type').value;$('type').length=1;
+  for(const e of [...new Set([...docs.values()].map(d=>d.ext))].sort())$('type').add(new Option(e.toUpperCase(),e));
+  $('type').value=v;if($('type').selectedIndex<0)$('type').value='';
+}
+function dist(a,b,max){
+  if(Math.abs(a.length-b.length)>max)return max+1;
+  let p2=[],p=Array.from({length:b.length+1},(_,j)=>j);
+  for(let i=1;i<=a.length;i++){
+    const c=[i];let low=i;
+    for(let j=1;j<=b.length;j++){
+      let x=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));
+      if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])x=Math.min(x,p2[j-2]+1);
+      c[j]=x;low=Math.min(low,x);
+    }
+    if(low>max)return max+1;
+    p2=p;p=c;
+  }
+  return p[b.length];
+}
+function parse(q){
+  const t=q.match(/-?"[^"]*"|\(|\)|-(?=\()|[^\s()"]+/g)||[];let i=0;
+  const join=(op,a,b)=>a&&b?{op,a,b}:a||b;
+  const unary=()=>{
+    const x=t[i++];if(x===undefined)return null;
+    if(['NOT','NAO','NÃO','-'].includes(x)){const a=unary();return a&&{op:'not',a}}
+    if(x==='('){const n=or();if(t[i]===')')i++;return n}
+    if([')','E','AND','OU','OR'].includes(x))return unary();
+    const neg=x.startsWith('-'),body=neg?x.slice(1):x;
+    let n;
+    if(body.startsWith('"')){const v=body.replaceAll('"','').trim();n=v?{op:'phrase',v}:null}
+    else n=(norm(body).match(WORD)||[]).reduce((a,v)=>join('and',a,{op:'term',v}),null);
+    return neg?n&&{op:'not',a:n}:n;
+  };
+  const and=()=>{let n=unary();while(i<t.length&&![')','OU','OR'].includes(t[i]))n=join('and',n,unary());return n};
+  const or=()=>{let n=and();while(t[i]==='OU'||t[i]==='OR'){i++;n=join('or',n,and())}return n};
+  let root=or();while(i<t.length){i++;root=join('and',root,or())}
+  return root;
+}
+function phraseRe(p){
+  const esc=c=>c.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  const acc={a:'[aáàâãä]',e:'[eéèêë]',i:'[iíìîï]',o:'[oóòôõö]',u:'[uúùûü]',c:'[cç]',n:'[nñ]'};
+  return new RegExp([...norm(p.trim())].map(c=>/\s/.test(c)?'\\s+':acc[c]||esc(c)).join('').replace(/(\\s\+)+/g,'\\s+'),'giu');
+}
+function run(q,fuzzy){
+  const root=parse(q);if(!root)return null;
+  const vocab=new Set();for(const d of docs.values())for(const w of d.words.keys())vocab.add(w);
+  const cache=new Map();
+  const similar=t=>{
+    if(cache.has(t))return cache.get(t);
+    const m=new Map(),max=!fuzzy||/^\d+$/.test(t)?0:t.length>=8?2:t.length>=4?1:0;
+    for(const w of vocab){
+      if(w===t)m.set(w,10);else if(w.startsWith(t))m.set(w,6);else if(t.length>=3&&w.includes(t))m.set(w,4);
+      else if(max){const k=dist(t,w,max);if(k<=max)m.set(w,3-k)}
+    }
+    cache.set(t,m);return m;
+  };
+  const evaluate=(n,d)=>{
+    if(n.op==='term'){
+      const hits=[];let best=0;
+      for(const [w,s] of similar(n.v)){const a=d.words.get(w);if(a){for(const h of a)hits.push(h);best=Math.max(best,s)}}
+      const inName=d.nname.includes(n.v);
+      return hits.length||inName?{score:best*10+Math.min(hits.length,50)+(inName?40:0),hits}:null;
+    }
+    if(n.op==='phrase'){
+      const hits=[...d.text.matchAll(phraseRe(n.v))].map(m=>[m.index,m.index+m[0].length]);
+      return hits.length||d.nname.includes(norm(n.v))?{score:100+hits.length,hits}:null;
+    }
+    if(n.op==='not')return evaluate(n.a,d)?null:{score:0,hits:[]};
+    const a=evaluate(n.a,d),b=(n.op==='or'||a)?evaluate(n.b,d):null;
+    if(n.op==='and'&&!(a&&b))return null;
+    if(!a||!b)return a||b;
+    return {score:a.score+b.score,hits:a.hits.concat(b.hits)};
+  };
+  const res=[];
+  for(const d of docs.values()){
+    const m=evaluate(root,d);if(!m)continue;
+    m.hits.sort((a,b)=>a[0]-b[0]||b[1]-a[1]);
+    const clean=[];for(const h of m.hits)if(!clean.length||h[0]>=clean.at(-1)[1])clean.push(h);
+    res.push({d,hits:clean,score:m.score});
+  }
+  return res.sort((a,b)=>b.score-a.score);
+}
+function fill(el,text,hits,from,to){
+  let p=from;const out=[];
+  for(const [a,b] of hits){
+    if(a<p||b>to)continue;
+    const m=document.createElement('mark');m.textContent=text.slice(a,b);
+    el.append(text.slice(p,a),m);out.push(m);p=b;
+  }
+  el.append(text.slice(p,to));return out;
+}
+function search(){
+  const t=$('type').value;
+  let res=run($('q').value,$('fz').checked)??[...docs.values()].map(d=>({d,hits:[]}));
+  if(t)res=res.filter(r=>r.d.ext===t);
+  if($('size').value){const [a,b]=$('size').value.split('-').map(Number);res=res.filter(r=>r.d.size>=a&&r.d.size<=b)}
+  const order={new:(a,b)=>b.d.date-a.d.date,old:(a,b)=>a.d.date-b.d.date,name:(a,b)=>a.d.path.localeCompare(b.d.path,'pt-BR'),big:(a,b)=>b.d.size-a.d.size}[$('sort').value];
+  if(order)res.sort(order);
+  $('list').replaceChildren();
+  if(!res.length)$('list').textContent=docs.size?'Nada encontrado.':'';
+  for(const r of res.slice(0,200)){
+    const b=document.createElement('button');b.className='r'+(r.d.id===selected?' on':'');
+    b.textContent=r.d.path;
+    const info=document.createElement('small');info.textContent=`${r.d.ext.toUpperCase()} · ${(r.d.size/1024).toFixed(0)} KB · ${new Date(r.d.date).toLocaleDateString('pt-BR')}`+($('q').value?` · ${r.hits.length} ocorrência(s)`:'');
+    b.append(info);
+    if(r.hits.length){const s=document.createElement('small'),a=Math.max(0,r.hits[0][0]-50);fill(s,r.d.text,r.hits,a,Math.min(r.d.text.length,a+160));b.append(s)}
+    b.onclick=()=>{for(const x of $('list').children)x.classList.remove('on');b.classList.add('on');show(r)};
+    $('list').append(b);
+  }
+}
+const PAGE=60000;let view={text:'',hits:[],from:0};
+function show(r){
+  selected=r.d.id;$('main').classList.add('open');$('title').textContent=r.d.path;
+  view={text:r.d.text,hits:r.hits,from:-1};cur=0;go(0);
+}
+function render(from){
+  view.from=from;
+  const to=Math.min(view.text.length,from+PAGE);
+  $('text').replaceChildren();
+  marks=fill($('text'),view.text,view.hits.filter(h=>h[0]>=from&&h[1]<=to),from,to);
+  $('text').scrollTop=0;
+}
+function go(step){
+  const n=view.hits.length;
+  if(!n){
+    const last=Math.max(0,Math.ceil(view.text.length/PAGE)-1);
+    const page=view.from<0?0:Math.min(last,Math.max(0,view.from/PAGE+step));
+    render(page*PAGE);$('count').textContent=last?`parte ${page+1}/${last+1}`:'';return;
+  }
+  cur=(cur+step+n)%n;
+  const [a,b]=view.hits[cur];
+  if(view.from<0||a<view.from||b>view.from+PAGE)render(Math.max(0,a-PAGE/2));
+  $('text').querySelector('.cur')?.classList.remove('cur');
+  const m=marks[view.hits.filter(h=>h[0]>=view.from&&h[1]<=view.from+PAGE).findIndex(h=>h[0]===a)];
+  if(m){m.classList.add('cur');m.scrollIntoView({block:'center'})}
+  $('count').textContent=`${cur+1}/${n}`;
+}
+for(const id of ['dir','files'])$(id).onchange=async e=>{await index(e.target.files);e.target.value=''};
+let timer;$('q').oninput=()=>{clearTimeout(timer);timer=setTimeout(search,250)};
+$('fz').onchange=$('type').onchange=$('sort').onchange=$('size').onchange=search;
+let folder=null,scanning=false;
+function remove(id){docs.delete(id);try{db?.transaction('d','readwrite').objectStore('d').delete(id)}catch{}}
+async function walk(dir,path,out){
+  for await(const [name,h] of dir.entries()){
+    if(h.kind==='directory')await walk(h,`${path}${name}/`,out);
+    else if(EXT.test(name)){const f=await h.getFile();Object.defineProperty(f,'webkitRelativePath',{value:path+name});out.push(f)}
+  }
+}
+async function scan(manual){
+  if(!folder)return;
+  if(scanning||busy){if(manual===true)$('status').textContent='Já estou verificando, aguarde…';return}
+  scanning=true;$('change').hidden=false;
+  try{
+    if(await folder.queryPermission({mode:'read'})!=='granted'){
+      $('watch').textContent=`👁 Retomar ${folder.name}`;
+      $('status').textContent='Monitoramento pausado. Toque em "Retomar" para o navegador liberar a pasta.';return;
+    }
+    if(manual===true)$('status').textContent='Verificando a pasta…';
+    const files=[];await walk(folder,folder.name+'/',files);
+    const seen=new Set(files.map(f=>f.webkitRelativePath));
+    const gone=[...docs.keys()].filter(id=>id.startsWith(folder.name+'/')&&!seen.has(id));
+    gone.forEach(remove);
+    const changed=await index(files,true);
+    if(gone.length){types();search()}
+    $('watch').textContent=`👁 ${folder.name} · ${new Date().toLocaleTimeString('pt-BR')}`;
+    if(changed||gone.length||manual===true)$('status').textContent=`Verificado às ${new Date().toLocaleTimeString('pt-BR')}: ${changed||0} novo(s) ou alterado(s), ${gone.length} removido(s).`;
+  }catch(e){console.warn(e);$('status').textContent='Não consegui ler a pasta monitorada. Clique em 👁 para escolhê-la de novo.';folder=null}
+  finally{scanning=false}
+}
+async function choose(){
+  try{folder=await showDirectoryPicker()}catch{return}
+  try{db?.transaction('h','readwrite').objectStore('h').put(folder,'folder')}catch{}
+  scan(true);
+}
+$('watch').onclick=async()=>{
+  if(!window.showDirectoryPicker){$('status').textContent='Este navegador não permite monitorar pastas.';return}
+  if(!folder)return choose();
+  try{
+    if(await folder.queryPermission({mode:'read'})!=='granted'&&await folder.requestPermission({mode:'read'})!=='granted'){$('status').textContent='Sem permissão para ler a pasta.';return}
+  }catch{return choose()}
+  scan(true);
+};
+$('change').onclick=choose;
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)scan()});
+setInterval(()=>scan(),30000);
+addEventListener('focus',()=>scan());
+$('prev').onclick=()=>go(-1);$('next').onclick=()=>go(1);
+$('back').onclick=()=>$('main').classList.remove('open');
+$('clear').onclick=()=>{
+  if(!confirm('Apagar o índice? Seus arquivos não são alterados.'))return;
+  $('change').hidden=true;docs.clear();view={text:'',hits:[],from:0};folder=null;$('watch').textContent='👁 Monitorar pasta';try{db?.transaction('h','readwrite').objectStore('h').clear()}catch{}selected=null;marks=[];try{db?.transaction('d','readwrite').objectStore('d').clear()}catch{}
+  $('text').replaceChildren();$('title').textContent=$('count').textContent='';types();search();$('status').textContent='Índice apagado.';
+};
+db=await openDB();
+if(db)db.transaction('h').objectStore('h').get('folder').onsuccess=e=>{folder=e.target.result||null;if(folder){$('watch').textContent=`👁 Retomar ${folder.name}`;scan()}};
+if(db)db.transaction('d').objectStore('d').getAll().onsuccess=e=>{for(const d of e.target.result)addDoc(d);if(docs.size){types();search();$('status').textContent=`${docs.size} no índice (salvo neste navegador).`}};
+/*PDF*/
+</script></body></html>
