@@ -9,8 +9,8 @@ android {
         applicationId = "br.lipe.achatudo"
         minSdk = 29
         targetSdk = 34
-        versionCode = 3
-        versionName = "0.3-beta"
+        versionCode = 4
+        versionName = "0.3.1-beta"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

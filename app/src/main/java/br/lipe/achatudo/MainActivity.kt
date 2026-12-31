@@ -35,8 +35,8 @@ class MainActivity : Activity() {
     private var rows = listOf<Row>()
     private lateinit var query: EditText
     private lateinit var fuzzy: CheckBox
-    private lateinit var sort: Spinner
-    private lateinit var size: Spinner
+    private var order = 0
+    private var sizeFilter = 0
     private lateinit var status: TextView
     private lateinit var adapter: ArrayAdapter<String>
 
@@ -45,12 +45,21 @@ class MainActivity : Activity() {
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; fitsSystemWindows = true; setPadding(24, 24, 24, 0) }
         fun line(vararg views: View) = root.addView(LinearLayout(this).apply { views.forEach { addView(it) } })
         fun button(label: String, action: () -> Unit) = Button(this).apply { text = label; setOnClickListener { action() } }
-        fun spinner(vararg items: String) = Spinner(this).apply {
-            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, items)
-            onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-                override fun onItemSelected(p: AdapterView<*>?, v: View?, i: Int, id: Long) = search()
-                override fun onNothingSelected(p: AdapterView<*>?) = Unit
+        // Botão que mostra a escolha atual e abre a lista de opções.
+        fun chooser(title: String, items: Array<String>, picked: (Int) -> Unit): Button {
+            var current = 0
+            val view = Button(this).apply { isAllCaps = false; text = "$title: ${items[0]} ▾" }
+            view.setOnClickListener {
+                AlertDialog.Builder(this).setTitle(title)
+                    .setSingleChoiceItems(items, current) { dialog, i ->
+                        current = i
+                        view.text = "$title: ${items[i]} ▾"
+                        picked(i)
+                        dialog.dismiss()
+                        search()
+                    }.show()
             }
+            return view
         }
         line(
             button("+ Pasta") { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), 1) },
@@ -60,11 +69,11 @@ class MainActivity : Activity() {
         )
         query = EditText(this).apply { hint = "Buscar: E, OU, NÃO, -, ( ), \"frase\""; setSingleLine() }
         root.addView(query)
-        sort = spinner("Relevância", "Mais recentes", "Mais antigos", "Nome", "Maiores")
-        size = spinner("Qualquer tamanho", "Até 100 KB", "100 KB a 1 MB", "1 MB a 20 MB", "Acima de 20 MB")
+        val sort = chooser("Ordem", arrayOf("Relevância", "Mais recentes", "Mais antigos", "Nome", "Maiores")) { order = it }
+        val size = chooser("Tamanho", arrayOf("Qualquer", "Até 100 KB", "100 KB a 1 MB", "1 MB a 20 MB", "Acima de 20 MB")) { sizeFilter = it }
         fuzzy = CheckBox(this).apply { text = "Fuzzy"; isChecked = true; setOnClickListener { search() } }
         line(sort, size)
-        status = TextView(this)
+        status = TextView(this).apply { setPadding(24, 0, 0, 0) }
         line(fuzzy, status)
         adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, mutableListOf<String>())
         val list = ListView(this).apply {
@@ -154,8 +163,8 @@ class MainActivity : Activity() {
         if (!::adapter.isInitialized || searcher.isShutdown) return
         val node = Query.parse(query.text.toString())
         val useFuzzy = fuzzy.isChecked
-        val order = sort.selectedItemPosition
-        val range = when (size.selectedItemPosition) {
+        val order = this.order
+        val range = when (sizeFilter) {
             1 -> 0L..102_400L
             2 -> 102_401L..1_048_576L
             3 -> 1_048_577L..20_971_520L
