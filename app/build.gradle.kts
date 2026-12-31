@@ -9,8 +9,19 @@ android {
         applicationId = "br.lipe.achatudo"
         minSdk = 29
         targetSdk = 34
-        versionCode = 4
-        versionName = "0.3.1-beta"
+        versionCode = 5
+        versionName = "0.3.2-beta"
+    }
+    // Chave fixa, lida do ambiente. Ela nunca fica no repositório.
+    val keystore = System.getenv("KEYSTORE_FILE")
+    if (keystore != null) {
+        signingConfigs.create("fixa") {
+            storeFile = file(keystore)
+            storePassword = System.getenv("KEYSTORE_PASSWORD")
+            keyAlias = "achatudo"
+            keyPassword = System.getenv("KEYSTORE_PASSWORD")
+        }
+        buildTypes.getByName("release").signingConfig = signingConfigs.getByName("fixa")
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

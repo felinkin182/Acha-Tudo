@@ -9,6 +9,21 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.14.3" }
-      - run: gradle assembleDebug --no-daemon
+      # Com os segredos cadastrados, gera o APK assinado com a chave fixa.
+      - name: Compilar
+        id: apk
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            export KEYSTORE_FILE="$RUNNER_TEMP/chave.p12"
+            echo "$KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_FILE"
+            gradle assembleRelease --no-daemon
+            echo "nome=AchaTudo-apk-assinado" >> "$GITHUB_OUTPUT"
+          else
+            gradle assembleDebug --no-daemon
+            echo "nome=AchaTudo-apk-teste" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/upload-artifact@v4
-        with: { name: AchaTudo-apk, path: app/build/outputs/apk/debug/*.apk }
+        with: { name: "${{ steps.apk.outputs.nome }}", path: app/build/outputs/apk/*/*.apk }
