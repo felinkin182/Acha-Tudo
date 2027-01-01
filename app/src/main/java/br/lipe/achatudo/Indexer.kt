@@ -11,6 +11,7 @@ import android.provider.DocumentsContract as DC
 import android.util.Log
 import androidx.work.Worker
 import androidx.work.WorkerParameters
+import java.io.File
 
 object Indexer {
     const val CONTACTS = "contatos"
@@ -33,6 +34,14 @@ object Indexer {
                 changed += folder(c, db, perm.uri, progress)
             } catch (e: Exception) {
                 Log.w("AchaTudo", "Pasta inacessível: ${perm.uri}", e)
+            }
+        }
+        // Sem a permissão, o que já está indexado é mantido.
+        if (Folders.allFiles()) for (root in Folders.direct(c)) {
+            try {
+                changed += directory(c, db, root, progress)
+            } catch (e: Exception) {
+                Log.w("AchaTudo", "Pasta inacessível: $root", e)
             }
         }
         return changed
@@ -74,6 +83,39 @@ object Indexer {
                     index(c, db, before, same, Doc(0, key, root, full, uri.toString(), size, date), name)
                     changed++
                 }
+            }
+        }
+        if (complete) for ((key, d) in old) if (key !in seen) { db.delete(d.id); changed++ }
+        return changed
+    }
+
+    private fun directory(c: Context, db: Db, root: String, progress: (String) -> Unit): Int {
+        val base = File(Uri.parse(root).path!!)
+        val old = db.byRoot(root)
+        val skip = excluded(c)
+        val seen = HashSet<String>()
+        var changed = 0
+        var complete = true
+        val queue = ArrayDeque(listOf(base to ""))
+        while (queue.isNotEmpty()) {
+            val (dir, path) = queue.removeFirst()
+            val children = dir.listFiles()
+            if (children == null) { complete = false; continue }
+            for (f in children) {
+                val full = path + f.name
+                if (f.name.startsWith(".") || skip.any { it in Query.norm(full) }) continue
+                if (f.isDirectory) { queue.add(f to "$full/"); continue }
+                if (!Extract.supported(f.name)) continue
+                val size = f.length()
+                val date = f.lastModified()
+                val key = "$root|$full"
+                seen.add(key)
+                val before = old[key]
+                val same = before != null && before.size == size && before.date == date
+                if (same && before!!.done) continue
+                progress(full)
+                index(c, db, before, same, Doc(0, key, root, full, Uri.fromFile(f).toString(), size, date), f.name)
+                changed++
             }
         }
         if (complete) for ((key, d) in old) if (key !in seen) { db.delete(d.id); changed++ }

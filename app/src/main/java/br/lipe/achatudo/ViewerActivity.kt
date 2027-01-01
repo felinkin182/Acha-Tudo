@@ -34,7 +34,8 @@ class ViewerActivity : Activity() {
         // Só os blocos com ocorrência; se a busca casou pelo nome, o livro todo.
         blocks = intent.getLongArrayExtra("chunks")?.takeIf { it.isNotEmpty() } ?: db.chunkIds(d.id)
 
-        view = TextView(this).apply { textSize = 16f; setPadding(32, 16, 32, 64) }
+        // Pressão longa seleciona a palavra; o Android oferece Copiar e Selecionar tudo.
+        view = TextView(this).apply { textSize = 16f; setPadding(32, 16, 32, 64); setTextIsSelectable(true) }
         scroll = ScrollView(this).apply { addView(view) }
         count = TextView(this).apply { setPadding(24, 0, 24, 0) }
         val bar = LinearLayout(this).apply {
@@ -88,14 +89,16 @@ class ViewerActivity : Activity() {
 
     private fun openOriginal() {
         val d = doc ?: return
-        val uri = Uri.parse(d.uri)
-        val open = Intent(Intent.ACTION_VIEW)
-            .setDataAndType(uri, contentResolver.getType(uri))
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         try {
+            val uri = FileOps.shareUri(this, d)
+            val open = Intent(Intent.ACTION_VIEW)
+                .setDataAndType(uri, if (d.root == Indexer.CONTACTS) contentResolver.getType(uri) else FileOps.mime(d.name))
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             startActivity(open)
         } catch (e: ActivityNotFoundException) {
             Toast.makeText(this, "Nenhum app abre este arquivo", Toast.LENGTH_SHORT).show()
+        } catch (e: IllegalArgumentException) {
+            Toast.makeText(this, "Não foi possível abrir o arquivo", Toast.LENGTH_SHORT).show()
         }
     }
 }

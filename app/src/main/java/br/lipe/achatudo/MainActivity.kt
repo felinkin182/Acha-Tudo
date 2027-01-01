@@ -9,6 +9,9 @@ import android.app.NotificationManager
 import android.view.WindowManager
 import android.content.Intent
 import android.net.Uri
+import android.os.Environment
+import android.provider.Settings
+import android.view.ViewGroup
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -39,6 +42,9 @@ class MainActivity : Activity() {
     private var sizeFilter = 0
     private lateinit var status: TextView
     private lateinit var adapter: ArrayAdapter<String>
+    /** Arquivo que aguarda a escolha da pasta de destino. */
+    private var pending: Doc? = null
+    private var moving = false
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -62,7 +68,10 @@ class MainActivity : Activity() {
             return view
         }
         line(
-            button("+ Pasta") { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), 1) },
+            button("+ Pasta") { addFolder() },
+            button("Pastas") { folders() },
+        )
+        line(
             button("Contatos") { requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), 2) },
             button("Atualizar") { sync() },
             button("Mais") { menu() },
@@ -75,10 +84,25 @@ class MainActivity : Activity() {
         line(sort, size)
         status = TextView(this).apply { setPadding(24, 0, 0, 0) }
         line(fuzzy, status)
-        adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, mutableListOf<String>())
+        // Cada linha tem o texto e o botão ⋮ com o menu do arquivo.
+        adapter = object : ArrayAdapter<String>(this, 0, mutableListOf<String>()) {
+            override fun getView(position: Int, recycled: View?, parent: ViewGroup): View {
+                val row = recycled as? LinearLayout ?: LinearLayout(context).apply {
+                    addView(TextView(context).apply { textSize = 15f; setPadding(16, 20, 8, 20) }, LinearLayout.LayoutParams(0, -2, 1f))
+                    addView(Button(context, null, android.R.attr.borderlessButtonStyle).apply {
+                        text = "⋮"; textSize = 22f; contentDescription = "Opções do arquivo"
+                        isFocusable = false; minWidth = 0; minimumWidth = 0
+                    }, LinearLayout.LayoutParams(140, -2))
+                }
+                (row.getChildAt(0) as TextView).text = getItem(position)
+                row.getChildAt(1).setOnClickListener { rows.getOrNull(position)?.let { actions(it) } }
+                return row
+            }
+        }
         val list = ListView(this).apply {
             adapter = this@MainActivity.adapter
-            setOnItemClickListener { _, _, i, _ -> open(rows[i]) }
+            setOnItemClickListener { _, _, i, _ -> rows.getOrNull(i)?.let { open(it) } }
+            setOnItemLongClickListener { _, _, i, _ -> rows.getOrNull(i)?.let { actions(it) }; true }
         }
         root.addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
@@ -139,11 +163,189 @@ class MainActivity : Activity() {
     override fun onDestroy() { io.shutdown(); searcher.shutdown(); ui.removeCallbacks(delayed); super.onDestroy() }
 
     override fun onActivityResult(request: Int, result: Int, data: Intent?) {
-        val uri = data?.data ?: return
-        if (request == 1 && result == RESULT_OK) {
-            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        val uri = data?.data
+        if (request == 4) { val d = pending; pending = null; if (d != null && uri != null && result == RESULT_OK) transfer(d, moving) { FileOps.copyToTree(this, d, uri) } }
+        if (request == 1 && uri != null && result == RESULT_OK) {
+            // Escrita é necessária para renomear, excluir e mover.
+            contentResolver.takePersistableUriPermission(
+                uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+            )
             sync()
         }
+    }
+
+    private fun addFolder() {
+        val picker = { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), 1) }
+        if (android.os.Build.VERSION.SDK_INT < 30) return picker()
+        AlertDialog.Builder(this).setTitle("Adicionar pasta")
+            .setItems(arrayOf("Escolher uma pasta", "Download inteiro")) { _, i -> if (i == 0) picker() else addDownload() }
+            .show()
+    }
+
+    private fun addDownload() {
+        if (android.os.Build.VERSION.SDK_INT < 30) return
+        Folders.addDirect(this, Folders.downloadRoot())
+        if (Folders.allFiles()) return sync()
+        AlertDialog.Builder(this).setTitle("Acesso a todos os arquivos")
+            .setMessage("O Android não deixa escolher a raiz de Download no seletor. Para monitorá-la, ative o acesso a todos os arquivos para o AchaTudo. O app continua sem usar a internet.")
+            .setPositiveButton("Abrir configurações") { _, _ ->
+                startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName")))
+            }
+            .setNegativeButton("Cancelar") { _, _ -> Folders.remove(this, Folders.downloadRoot()) }
+            .setOnCancelListener { Folders.remove(this, Folders.downloadRoot()) }
+            .show()
+    }
+
+    private fun folders() {
+        val roots = Folders.all(this)
+        if (roots.isEmpty()) return toast("Nenhuma pasta monitorada")
+        val direct = Folders.direct(this)
+        val names = roots.map { Folders.label(it) + if (it in direct && !Folders.allFiles()) " (sem permissão)" else "" }
+        val keep = BooleanArray(roots.size) { true }
+        AlertDialog.Builder(this).setTitle("Pastas monitoradas")
+            .setMultiChoiceItems(names.toTypedArray(), keep) { _, i, checked -> keep[i] = checked }
+            .setPositiveButton("Salvar") { _, _ ->
+                val gone = roots.filterIndexed { i, _ -> !keep[i] }
+                if (gone.isNotEmpty()) {
+                    status.text = "Removendo do índice…"
+                    val app = applicationContext
+                    io.execute {
+                        gone.forEach { Folders.remove(app, it) }
+                        ui.post { if (!isDestroyed) { status.text = "${gone.size} pasta(s) desmarcada(s)"; search() } }
+                    }
+                }
+            }
+            .setNegativeButton("Cancelar", null).show()
+    }
+
+    private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+
+    private fun actions(row: Row) {
+        val d = row.doc
+        val items = when (d.root) {
+            Indexer.APPS -> listOf("Abrir", "Informações")
+            Indexer.CONTACTS -> listOf("Abrir", "Compartilhar", "Informações")
+            else -> listOf("Compartilhar", "Abrir com", "Renomear", "Excluir", "Mover para", "Copiar para", "Informações do arquivo")
+        }
+        AlertDialog.Builder(this).setTitle(FileOps.fileName(d))
+            .setItems(items.toTypedArray()) { _, i ->
+                when (items[i]) {
+                    "Abrir" -> open(row)
+                    "Compartilhar" -> share(d)
+                    "Abrir com" -> openWith(d)
+                    "Renomear" -> rename(d)
+                    "Excluir" -> confirmDelete(d)
+                    "Mover para" -> destination(d, true)
+                    "Copiar para" -> destination(d, false)
+                    else -> info(d)
+                }
+            }.show()
+    }
+
+    private fun share(d: Doc) {
+        try {
+            val send = Intent(Intent.ACTION_SEND)
+            if (d.root == Indexer.CONTACTS) {
+                send.setType("text/plain").putExtra(Intent.EXTRA_TEXT, Db.get(this).chunkIds(d.id).joinToString("\n") { Db.get(this).chunk(it) })
+            } else {
+                val uri = FileOps.shareUri(this, d)
+                send.setType(FileOps.mime(d.name)).putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                send.clipData = android.content.ClipData.newRawUri(null, uri)
+            }
+            startActivity(Intent.createChooser(send, "Compartilhar"))
+        } catch (e: Exception) {
+            toast("Não foi possível compartilhar: ${e.message}")
+        }
+    }
+
+    private fun openWith(d: Doc) {
+        try {
+            val view = Intent(Intent.ACTION_VIEW)
+                .setDataAndType(FileOps.shareUri(this, d), FileOps.mime(d.name))
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            startActivity(Intent.createChooser(view, "Abrir com"))
+        } catch (e: Exception) {
+            toast("Não foi possível abrir: ${e.message}")
+        }
+    }
+
+    /** Executa uma operação fora da tela e atualiza o índice em seguida. */
+    private fun run(done: String, block: () -> Unit) {
+        status.text = "Aguarde…"
+        io.execute {
+            val message = try {
+                block()
+                done
+            } catch (e: SecurityException) {
+                "Sem permissão de escrita. Toque em + Pasta e escolha a mesma pasta de novo."
+            } catch (e: Exception) {
+                "Falhou: ${e.message}"
+            }
+            ui.post { if (!isDestroyed) { toast(message); sync() } }
+        }
+    }
+
+    private fun rename(d: Doc) {
+        val box = EditText(this).apply { setText(FileOps.fileName(d)); setSingleLine() }
+        AlertDialog.Builder(this).setTitle("Renomear").setView(box)
+            .setPositiveButton("Renomear") { _, _ ->
+                val name = box.text.toString().trim()
+                if (name != FileOps.fileName(d)) { val app = applicationContext; run("Renomeado") { FileOps.rename(app, d, name) } }
+            }
+            .setNegativeButton("Cancelar", null).show()
+    }
+
+    private fun confirmDelete(d: Doc) {
+        AlertDialog.Builder(this).setTitle("Excluir definitivamente?")
+            .setMessage("${FileOps.fileName(d)}\n\nNão há lixeira: o arquivo não poderá ser recuperado.")
+            .setPositiveButton("Excluir") { _, _ -> val app = applicationContext; run("Excluído") { FileOps.delete(app, d) } }
+            .setNegativeButton("Cancelar", null).show()
+    }
+
+    private fun destination(d: Doc, move: Boolean) {
+        val pick = {
+            pending = d
+            moving = move
+            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), 4)
+        }
+        if (!Folders.allFiles()) return pick()
+        AlertDialog.Builder(this).setTitle(if (move) "Mover para" else "Copiar para")
+            .setItems(arrayOf("Download (raiz)", "Escolher pasta…")) { _, i ->
+                if (i == 1) pick()
+                else {
+                    val app = applicationContext
+                    transfer(d, move) {
+                        FileOps.copyToDirectory(app, d, Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS))
+                    }
+                }
+            }.show()
+    }
+
+    /** Mover = copiar, conferir o tamanho e só então apagar o original. */
+    private fun transfer(d: Doc, move: Boolean, copy: () -> Unit) {
+        val app = applicationContext
+        run(if (move) "Movido" else "Copiado") {
+            copy()
+            if (move) try {
+                FileOps.delete(app, d)
+            } catch (e: Exception) {
+                error("a cópia foi feita, mas o original não pôde ser apagado")
+            }
+        }
+    }
+
+    private fun info(d: Doc) {
+        val message = if (d.root == Indexer.APPS) "Pacote: ${d.uri}"
+        else if (d.root == Indexer.CONTACTS) "Contato do aparelho"
+        else buildString {
+            append("Tipo: ${Extract.ext(d.name).uppercase()}\n")
+            append("Tamanho: ${d.size / 1024} KB\n")
+            append("Modificado: ${DateFormat.getDateTimeInstance().format(Date(d.date))}\n")
+            append("Local: ${Folders.label(d.root)}${d.name}\n")
+            append("Trechos indexados: ${Db.get(this@MainActivity).chunkIds(d.id).size}")
+            if (d.note.isNotEmpty()) append("\nObservação: ${d.note}")
+        }
+        AlertDialog.Builder(this).setTitle(FileOps.fileName(d)).setMessage(message).setPositiveButton("Fechar", null).show()
     }
 
     override fun onRequestPermissionsResult(request: Int, permissions: Array<out String>, results: IntArray) {

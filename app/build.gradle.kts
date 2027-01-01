@@ -9,8 +9,8 @@ android {
         applicationId = "br.lipe.achatudo"
         minSdk = 29
         targetSdk = 34
-        versionCode = 5
-        versionName = "0.3.2-beta"
+        versionCode = 6
+        versionName = "0.4.0-beta"
     }
     // Chave fixa, lida do ambiente. Ela nunca fica no repositório.
     val keystore = System.getenv("KEYSTORE_FILE")
@@ -33,6 +33,7 @@ android {
 }
 dependencies {
     implementation("androidx.work:work-runtime-ktx:2.10.0")
+    implementation("androidx.core:core-ktx:1.13.1")
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
     implementation("com.google.mlkit:text-recognition:16.0.1")
 }
