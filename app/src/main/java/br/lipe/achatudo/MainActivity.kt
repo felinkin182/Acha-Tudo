@@ -329,7 +329,10 @@ class MainActivity : Activity() {
             if (move) try {
                 FileOps.delete(app, d)
             } catch (e: Exception) {
-                error("a cópia foi feita, mas o original não pôde ser apagado")
+                error(
+                    "a cópia foi feita, mas o original não pôde ser apagado" +
+                        if (e is SecurityException) ". Toque em + Pasta, escolha de novo a pasta de origem e apague o original" else ""
+                )
             }
         }
     }
